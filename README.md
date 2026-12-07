@@ -8,7 +8,8 @@ of the box, replies are generated on-device and streamed through the same
 pipeline a real model would use, so every screen is usable before an API exists.
 
 ```bash
-npm install && npm start     # press a / i, or scan the QR with Expo Go
+npm install
+npx expo start               # press a / i, or scan the QR with Expo Go
 ```
 
 ---
@@ -53,7 +54,7 @@ isn't here is a server.
 
 ```bash
 cp .env.example .env     # EXPO_PUBLIC_API_URL=https://api.example.com
-npm start
+npx expo start
 ```
 
 With `EXPO_PUBLIC_API_URL` unset the app stays in mock mode. Set it and the same
@@ -71,13 +72,19 @@ parser accepts any of these event shapes and stops on `data: [DONE]`:
 
 ## Scripts
 
+These are the canonical commands. `package.json` also defines `npm start`,
+`npm test`, `npm run typecheck` and `npm run lint` as aliases — note that
+`npm start` passes `-c`, so it clears the Metro cache every time.
+
 ```bash
-npm start          # dev server (cache cleared)
-npm run android    # or: ios, web
-npm test           # jest — 62 tests, 13 suites
-npm run typecheck  # tsc --noEmit
-npm run lint       # expo lint
-npx expo-doctor    # dependency + config health
+npx expo start               # dev server
+npx expo start --android     # or --ios, --web
+npx expo start --clear       # same, but wipe the Metro cache first
+
+npx jest                     # 62 tests, 13 suites
+npx tsc --noEmit             # typecheck
+npx expo lint                # lint
+npx expo-doctor              # dependency + config health
 ```
 
 ## Layout
