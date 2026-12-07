@@ -1,60 +1,83 @@
-# Vega Rey AI — mobile app
+# Vega Rey AI
 
-Native iOS + Android chat client, built with Expo (React Native) and TypeScript.
-Minimal by design: the chat screen and the recent-chats drawer are the whole app.
+A minimal chat client for iOS and Android. Two screens carry the whole product:
+a chat thread, and a drawer of recent chats.
 
-## Run it
+Built with Expo (React Native) and TypeScript. It runs **with no backend** — out
+of the box, replies are generated on-device and streamed through the same
+pipeline a real model would use, so every screen is usable before an API exists.
 
 ```bash
-npm install
-npm start            # then press i / a, or scan the QR with Expo Go
+npm install && npm start     # press a / i, or scan the QR with Expo Go
 ```
 
-With no `EXPO_PUBLIC_API_URL` set the app runs in **mock mode**: replies are
-generated on the device and streamed through the same pipeline a real model
-would use, so every screen is usable before the backend exists.
+---
 
-To point it at a real backend:
+## What's in it
+
+| | |
+|---|---|
+| **Streaming replies** | Token-by-token over SSE, with stop and retry |
+| **Recent chats** | Drawer grouped by date and searchable; long-press a row to pin or delete |
+| **Attachments** | Photo library, camera, and arbitrary files — copied into app-owned storage |
+| **Model switcher** | Changed inline from the composer, not buried in settings |
+| **Offline-first** | SQLite on device; threads and messages survive a restart |
+| **Light + dark** | Follows the system, every value from one token file |
+| **Markdown replies** | Headings, lists, code blocks, tables, inline code |
+
+Replies are set in [Newsreader](https://fonts.google.com/specimen/Newsreader) at
+a reading measure; the chrome stays sans. The intent is that the answer is the
+only thing on screen asking to be read.
+
+## Project status
+
+This is a **complete front end against a mock backend**. Nothing is stubbed in
+the UI — streaming, persistence, attachments and error states all work. What
+isn't here is a server.
+
+| Area | State |
+|---|---|
+| Chat, threads, settings, attachments | Done |
+| Streaming + SSE parser | Done, exercised by a local mock |
+| Real backend | Not included — one env var away (below) |
+| Attachment **upload** | Not implemented. Metadata goes over the wire; bytes stay on device |
+| Auth | A token store and a stub `useSession`; wire to your own sign-in |
+| Server-side thread sync | `src/api/endpoints/threads.ts` exists, unused — the app runs from local SQLite |
+
+## Requirements
+
+- Node 22.13+ (Expo 58 declares `^22.13 || ^24.3 || ^26 || >=27`)
+- [Expo Go](https://expo.dev/go) on a phone, or an Android/iOS emulator
+
+## Connecting a backend
 
 ```bash
-cp .env.example .env     # set EXPO_PUBLIC_API_URL=https://api.example.com
+cp .env.example .env     # EXPO_PUBLIC_API_URL=https://api.example.com
 npm start
 ```
 
-The app expects `POST /v1/chat/stream` to return `text/event-stream`. The parser
-accepts `{"delta":"..."}`, `{"text":"..."}`, `{"content":"..."}` or the
-OpenAI-style `{"choices":[{"delta":{"content":"..."}}]}`, and stops on
-`data: [DONE]`.
+With `EXPO_PUBLIC_API_URL` unset the app stays in mock mode. Set it and the same
+code path switches to your server — no other change.
 
-## Checks
+The app sends `POST /v1/chat/stream` and expects `text/event-stream` back. The
+parser accepts any of these event shapes and stops on `data: [DONE]`:
 
-```bash
-npm run typecheck    # tsc --noEmit
-npm test             # jest
+```jsonc
+{"delta": "..."}
+{"text": "..."}
+{"content": "..."}
+{"choices": [{"delta": {"content": "..."}}]}      // OpenAI-style
 ```
 
-`__tests__/routing.render.test.tsx` mounts the real route tree. Keep it:
-**expo-router v6 renders only the screens a drawer or tabs layout declares.**
-An undeclared route leaves the navigator blank while the app still typechecks,
-bundles and starts — so the only thing that catches it is a render test. If you
-add a route under `app/(app)/`, declare it in
-[app/(app)/_layout.tsx](app/(app)/_layout.tsx) too.
-
-## Platforms
-
-`npm start` then `a` (Android) or `i` (iOS) is the real target. `w` opens a
-browser preview, which is useful on a machine with no emulator but has **no
-persistence**: SQLite on web runs as WASM in a worker needing
-`SharedArrayBuffer`, which requires cross-origin isolation the dev server does
-not set. So `persistenceAvailable` in
-[src/db/sqlite.ts](src/db/sqlite.ts) is false there and every repository call
-short-circuits — the UI works fully, nothing survives a reload.
-
-## Native builds
+## Scripts
 
 ```bash
-npx expo prebuild                      # generates ios/ and android/
-npx eas build -p android --profile preview
+npm start          # dev server (cache cleared)
+npm run android    # or: ios, web
+npm test           # jest — 62 tests, 13 suites
+npm run typecheck  # tsc --noEmit
+npm run lint       # expo lint
+npx expo-doctor    # dependency + config health
 ```
 
 ## Layout
@@ -62,62 +85,92 @@ npx eas build -p android --profile preview
 ```
 app/        routes only — each file reads params and renders a feature screen
 src/
-  features/ chat, threads (recents), settings, auth — screens + their components
-  api/      HTTP client, SSE stream parser, endpoints
-  db/       SQLite schema, migrations, repositories
+  features/ chat, threads, settings, auth — screens plus their own components
+  api/      HTTP client, SSE parser, endpoints
+  db/       SQLite schema, append-only migrations, repositories
   store/    zustand stores (chat, threads, settings)
-  ui/       design-system primitives + icons, no app logic
+  ui/       design-system primitives and icons, no app logic
   theme/    tokens and the light/dark provider
   lib/      small pure helpers
 ```
 
-The rule that keeps this from rotting: **`app/` holds routes, `src/features/`
-holds screens.** Anything two features share moves up into `src/ui`, `src/lib`
-or `src/store` — features never import from each other.
+The rule that keeps it from rotting: **`app/` holds routes, `src/features/`
+holds screens.** Features never import from each other — anything two of them
+share moves up into `src/ui`, `src/lib` or `src/store`.
 
-## Keyboard handling (Android edge-to-edge)
+## Engineering notes
 
-From SDK 54 Android is always edge-to-edge, which means the window **does not
-resize** when the keyboard opens — the system dispatches insets and the app must
-consume them. React Native's own `KeyboardAvoidingView` doesn't, so a composer
-pinned to the bottom ends up hidden behind the keys.
+Things here that are non-obvious, and the reason behind each.
 
-[useKeyboardInsets](src/features/chat/hooks/useKeyboardInsets.ts) handles it with
-Reanimated's `useAnimatedKeyboard`: the thread area shrinks by the keyboard
-height on the UI thread, and the composer drops its gesture-bar inset while the
-keyboard covers that strip.
+**Routing has a render test, on purpose.** expo-router v6 renders only the
+screens a drawer or tabs layout *declares*. An undeclared route leaves the
+navigator blank while the app still typechecks, bundles and starts — nothing
+but a render test catches it. Add a route under `app/(app)/` and you must
+declare it in [`app/(app)/_layout.tsx`](app/%28app%29/_layout.tsx) too.
+See [`__tests__/routing.render.test.tsx`](__tests__/routing.render.test.tsx).
 
-Reanimated marks that hook deprecated in favour of
-`react-native-keyboard-controller`, which is the better long-term answer. It is
-deliberately **not** used here: it ships native code, so it cannot run in Expo
-Go. Switch to it once this app moves to a development build.
+**Streaming doesn't re-render the list.** React Native's global `fetch` buffers
+the whole body, so streaming uses `expo/fetch`, whose `response.body` is a real
+`ReadableStream`. The in-flight reply is kept out of the message list — it lives
+in `chatStore.streamText`, and only `StreamingMessage` subscribes, so an
+arriving token re-renders one bubble. Auto-scroll runs off a store subscription
+that scrolls imperatively and coalesces to one scroll per frame, costing zero
+re-renders, and stops following the moment you scroll away from the bottom.
 
-## Design notes
+**Android is edge-to-edge, so the window doesn't resize for the keyboard.**
+Since SDK 54 the system dispatches insets and the app must consume them;
+`KeyboardAvoidingView` doesn't, so a bottom-pinned composer ends up behind the
+keys. [`useKeyboardInsets`](src/features/chat/hooks/useKeyboardInsets.ts) uses
+Reanimated's `useAnimatedKeyboard` instead, shrinking the thread on the UI
+thread. Reanimated marks that hook deprecated in favour of
+`react-native-keyboard-controller`, which ships native code and therefore
+cannot run in Expo Go — switch once this moves to a development build.
 
-- All colour, spacing, radius, type and motion values live in
-  [src/theme/tokens.ts](src/theme/tokens.ts). Nothing else hardcodes them.
-- User turns are right-aligned tinted bubbles; assistant turns are full-bleed
-  text with no bubble. Bubbles on one side only is what stops the thread reading
-  like a messenger app.
-- The accent colour appears on the send button and active states, nowhere else.
-- Motion is ~140–260ms and flat, rather than the platform's default spring.
+**Fonts are loaded per cut, not per family.** `@expo-google-fonts/newsreader`'s
+root index re-exports all fourteen cuts as `require()`d assets and Metro cannot
+shake a `require` out, so importing it ships ~1.7 MB to render four.
+[`src/theme/fontAssets.ts`](src/theme/fontAssets.ts) imports each cut by
+subpath and is typed so that naming a cut in the tokens without loading it is a
+compile error — otherwise Android silently renders the regular weight.
 
-## How streaming stays smooth
+**Persistence degrades instead of crashing.** `expo-sqlite` runs
+`requireNativeModule('ExpoSQLite')` at module scope, so on a runtime without it
+the throw happens while the root layout is still evaluating and takes the whole
+app down. [`src/db/sqlite.ts`](src/db/sqlite.ts) loads it behind a guard; every
+repository short-circuits on `persistenceAvailable`, so the app runs fully in
+memory and only loses saved history.
 
-React Native's global `fetch` buffers the whole response body, so streaming uses
-`expo/fetch`, whose `response.body` is a real `ReadableStream`.
+**All design values live in one file.** Colour, spacing, radius, type and motion
+come from [`src/theme/tokens.ts`](src/theme/tokens.ts) and nothing else
+hardcodes them. User turns are right-aligned blocks, assistant turns are
+full-bleed text under a rule — containers on one side only is what stops a
+thread reading like a messenger app.
 
-The in-flight reply is **not** stored in the message list. It lives in
-`chatStore.streamText`, and only `StreamingMessage` subscribes to it — so a token
-arriving re-renders one bubble instead of the list. Auto-scroll is driven by a
-store subscription in `useAutoScroll`, which scrolls imperatively and coalesces
-to one scroll per frame, so following the stream costs no re-renders at all.
-It stops following as soon as you scroll away from the bottom.
+## Platforms
 
-## What's deliberately left for you
+`a` (Android) and `i` (iOS) are the real targets. `w` opens a browser preview,
+useful without an emulator, but with **no persistence**: SQLite on web is WASM
+in a worker needing `SharedArrayBuffer`, which requires cross-origin isolation
+the dev server doesn't set. The UI works fully; nothing survives a reload.
 
-- `src/features/auth/` is a token store plus a stub `useSession` — wire it to
-  your real sign-in.
-- `src/api/endpoints/threads.ts` syncs threads server-side; the app currently
-  works entirely from local SQLite.
-- Attachments, voice input and message editing have no UI yet.
+## Native builds
+
+```bash
+npx expo prebuild                             # generates ios/ and android/
+npx eas-cli@latest build -p android --profile preview
+```
+
+## Troubleshooting
+
+**`Cannot find native module 'ExpoSQLite'`** — the runtime lacks a native module
+the JS asked for. The app still runs, without saved history. In order: restart
+with `npx expo start --clear`; reinstall Expo Go so its SDK matches this
+project's; failing that, use a development build, which compiles exactly the
+modules the project declares rather than relying on a prebuilt shell.
+
+**A new screen renders blank** — it probably isn't declared in
+[`app/(app)/_layout.tsx`](app/%28app%29/_layout.tsx). See *Engineering notes*.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
