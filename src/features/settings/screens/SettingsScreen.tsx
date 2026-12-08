@@ -62,6 +62,10 @@ export function SettingsScreen() {
         />
         <Divider />
 
+        <SectionLabel>Prompts</SectionLabel>
+        <SettingRow label="Saved prompts" onPress={() => router.push('/prompts')} />
+        <Divider />
+
         <SectionLabel>Model</SectionLabel>
         <SettingRow label="Default model" value={model} onPress={() => router.push('/settings/model')} />
         <Divider />

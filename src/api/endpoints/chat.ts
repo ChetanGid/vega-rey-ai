@@ -9,6 +9,8 @@ export type SendArgs = {
   threadId: string;
   messages: Pick<Message, 'role' | 'text' | 'attachments'>[];
   model: string;
+  /** Project instructions, prepended as a system block. Empty when unfiled. */
+  instructions?: string;
   signal?: AbortSignal;
 };
 
@@ -36,6 +38,7 @@ export async function* streamReply(args: SendArgs): AsyncGenerator<StreamEvent> 
     body: {
       threadId: args.threadId,
       model: args.model,
+      ...(args.instructions ? { system: args.instructions } : {}),
       messages: args.messages.map(({ role, text, attachments }) => ({
         role,
         text,
@@ -61,7 +64,11 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 
 async function* mockStream(args: SendArgs): AsyncGenerator<StreamEvent> {
   const lastUser = [...args.messages].reverse().find((m) => m.role === 'user');
-  const reply = composeMockReply(lastUser?.text ?? '', lastUser?.attachments ?? []);
+  const reply = composeMockReply(
+    lastUser?.text ?? '',
+    lastUser?.attachments ?? [],
+    args.instructions ?? ''
+  );
 
   try {
     await sleep(380, args.signal); // the pause before the first token
@@ -75,7 +82,11 @@ async function* mockStream(args: SendArgs): AsyncGenerator<StreamEvent> {
   }
 }
 
-function composeMockReply(prompt: string, attachments: Attachment[]): string {
+function composeMockReply(
+  prompt: string,
+  attachments: Attachment[],
+  instructions: string
+): string {
   const topic = prompt.replace(/\s+/g, ' ').trim() || describeAttachments(attachments) || 'that';
   const short = topic.length > 60 ? `${topic.slice(0, 60)}…` : topic;
 
@@ -90,10 +101,21 @@ function composeMockReply(prompt: string, attachments: Attachment[]): string {
         ]
       : [];
 
+  // Echoed so the project feature is visibly working without a backend.
+  const briefed = instructions
+    ? [
+        ``,
+        `This chat is in a project, so the reply was asked to follow:`,
+        ``,
+        `> ${instructions.replace(/\s+/g, ' ')}`,
+      ]
+    : [];
+
   return [
     `Running in **mock mode** — no backend is configured, so this reply is generated on the device.`,
     ``,
     `You asked about: _${short}_`,
+    ...briefed,
     ...attached,
     ``,
     `Three things worth noting:`,

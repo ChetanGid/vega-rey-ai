@@ -55,6 +55,21 @@ export async function storeAttachmentFile(
 }
 
 /**
+ * Of a thread's own attachments, the ones whose file nothing else points at.
+ *
+ * Branching copies attachment rows and keeps the path, so two threads can own
+ * the same bytes. Deleting one of them must leave the file where the other can
+ * still find it, or a branch deleted months later takes the original's photos
+ * with it.
+ */
+export function unsharedAttachments(
+  own: Attachment[],
+  pathsUsedElsewhere: ReadonlySet<string>
+): Attachment[] {
+  return own.filter((attachment) => !pathsUsedElsewhere.has(attachment.path));
+}
+
+/**
  * Deletes the app's copy. Only for attachments the app owns and that no message
  * refers to any more — dropped from the composer, or belonging to a deleted
  * thread. Clearing the composer after a successful send must NOT come here: the

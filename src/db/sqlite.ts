@@ -4,9 +4,14 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { logger } from '@/lib/logger';
 import { migration001Init } from './migrations/001_init';
 import { migration002Attachments } from './migrations/002_attachments';
+import { migration003ProjectsBranchesContext } from './migrations/003_projects_branches_context';
 
 const DB_NAME = 'vegarey.db';
-const MIGRATIONS = [migration001Init, migration002Attachments];
+const MIGRATIONS = [
+  migration001Init,
+  migration002Attachments,
+  migration003ProjectsBranchesContext,
+];
 
 type SqliteModule = typeof import('expo-sqlite');
 
@@ -92,5 +97,5 @@ export async function resetDb(): Promise<void> {
   if (!persistenceAvailable) return;
   const db = await getDb();
   // attachments cascade from messages; foreign_keys is ON.
-  await db.execAsync('DELETE FROM messages; DELETE FROM threads;');
+  await db.execAsync('DELETE FROM messages; DELETE FROM threads; DELETE FROM projects;');
 }

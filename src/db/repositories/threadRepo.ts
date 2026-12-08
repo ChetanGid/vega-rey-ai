@@ -8,6 +8,8 @@ type Row = {
   created_at: number;
   updated_at: number;
   pinned: number;
+  project_id: string | null;
+  branched_from_id: string | null;
 };
 
 const toThread = (row: Row): Thread => ({
@@ -17,6 +19,8 @@ const toThread = (row: Row): Thread => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   pinned: row.pinned === 1,
+  projectId: row.project_id,
+  branchedFromId: row.branched_from_id,
 });
 
 export const threadRepo = {
@@ -33,13 +37,15 @@ export const threadRepo = {
     if (!persistenceAvailable) return;
     const db = await getDb();
     await db.runAsync(
-      `INSERT INTO threads (id, title, preview, created_at, updated_at, pinned)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO threads
+         (id, title, preview, created_at, updated_at, pinned, project_id, branched_from_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          title = excluded.title,
          preview = excluded.preview,
          updated_at = excluded.updated_at,
-         pinned = excluded.pinned`,
+         pinned = excluded.pinned,
+         project_id = excluded.project_id`,
       [
         thread.id,
         thread.title,
@@ -47,8 +53,21 @@ export const threadRepo = {
         thread.createdAt,
         thread.updatedAt,
         thread.pinned ? 1 : 0,
+        thread.projectId,
+        thread.branchedFromId,
       ]
     );
+  },
+
+  /** Chats in one project, newest first. */
+  async listByProject(projectId: string): Promise<Thread[]> {
+    if (!persistenceAvailable) return [];
+    const db = await getDb();
+    const rows = await db.getAllAsync<Row>(
+      'SELECT * FROM threads WHERE project_id = ? ORDER BY pinned DESC, updated_at DESC',
+      [projectId]
+    );
+    return rows.map(toThread);
   },
 
   async remove(id: string): Promise<void> {

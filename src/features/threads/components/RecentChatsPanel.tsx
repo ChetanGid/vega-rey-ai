@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_NAME } from '@/config/constants';
 import { Divider } from '@/ui/Divider';
 import { Text } from '@/ui/Text';
-import { PlusIcon, SettingsIcon, VegaMarkIcon } from '@/ui/icons';
+import { ChevronRightIcon, FolderIcon, PlusIcon, SettingsIcon, VegaMarkIcon } from '@/ui/icons';
+import { useProjectStore } from '@/store/projectStore';
 import { useTheme } from '@/theme/useTheme';
 import { useThreadActions } from '../hooks/useThreadActions';
 import { useThreadList } from '../hooks/useThreadList';
@@ -28,6 +29,7 @@ export function RecentChatsPanel({ activeThreadId, onNavigate }: Props) {
   const router = useRouter();
 
   const { rows, isFiltered, total } = useThreadList();
+  const projectCount = useProjectStore((state) => state.projects.length);
   const { open, startNew, showRowMenu } = useThreadActions();
 
   const renderItem = useCallback(
@@ -37,6 +39,7 @@ export function RecentChatsPanel({ activeThreadId, onNavigate }: Props) {
         <ThreadRow
           thread={item.thread}
           active={item.thread.id === activeThreadId}
+          depth={item.depth}
           onPress={() => {
             open(item.thread.id);
             onNavigate();
@@ -86,6 +89,41 @@ export function RecentChatsPanel({ activeThreadId, onNavigate }: Props) {
       >
         <PlusIcon size={18} color={colors.text} />
         <Text variant="label">New chat</Text>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          projectCount === 0
+            ? 'Projects'
+            : `Projects, ${projectCount} ${projectCount === 1 ? 'project' : 'projects'}`
+        }
+        onPress={() => {
+          router.push('/projects');
+          onNavigate();
+        }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.sm,
+          marginHorizontal: space.md,
+          marginBottom: space.md,
+          paddingHorizontal: space.md,
+          paddingVertical: space.md,
+          borderRadius: radius.md,
+          backgroundColor: pressed ? colors.surfaceAlt : 'transparent',
+        })}
+      >
+        <FolderIcon size={18} color={colors.textMuted} />
+        <Text variant="label" tone="muted" style={{ flex: 1 }}>
+          Projects
+        </Text>
+        {projectCount > 0 ? (
+          <Text variant="caption" tone="faint">
+            {projectCount}
+          </Text>
+        ) : null}
+        <ChevronRightIcon size={14} color={colors.textFaint} />
       </Pressable>
 
       {total > 0 ? <ThreadSearchBar /> : null}

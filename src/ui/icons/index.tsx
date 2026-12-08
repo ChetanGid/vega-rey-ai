@@ -153,3 +153,72 @@ export const VegaMarkIcon = ({ size = 28, color }: IconProps) => (
     />
   </Base>
 );
+
+export const FolderIcon = ({ size = 20, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path
+      d="M3 7.5A1.5 1.5 0 0 1 4.5 6h3.8a1.5 1.5 0 0 1 1.2.6l1 1.4h8A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-14A1.5 1.5 0 0 1 3 17.5v-10Z"
+      {...stroke(color, strokeWidth)}
+    />
+  </Base>
+);
+
+/** A line splitting in two: a conversation branched off another. */
+export const BranchIcon = ({ size = 18, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path d="M7 4v8.5A3.5 3.5 0 0 0 10.5 16H17" {...stroke(color, strokeWidth)} />
+    <Circle cx={7} cy={4} r={2} {...stroke(color, strokeWidth)} />
+    <Circle cx={7} cy={19} r={2} {...stroke(color, strokeWidth)} />
+    <Circle cx={18} cy={16} r={2} {...stroke(color, strokeWidth)} />
+  </Base>
+);
+
+export const SparkIcon = ({ size = 18, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path d="M12 4l1.3 3.9a2 2 0 0 0 1.3 1.3L18.5 10.5l-3.9 1.3a2 2 0 0 0-1.3 1.3L12 17l-1.3-3.9a2 2 0 0 0-1.3-1.3L5.5 10.5l3.9-1.3a2 2 0 0 0 1.3-1.3L12 4Z" {...stroke(color, strokeWidth)} />
+    <Path d="M18.5 4.5v2M17.5 5.5h2" {...stroke(color, strokeWidth)} />
+  </Base>
+);
+
+/** Open book: reading mode. */
+export const BookIcon = ({ size = 20, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path d="M12 7.2C10.4 6 8.4 5.4 5.6 5.4A1.6 1.6 0 0 0 4 7v10.2c2.8 0 5 .6 8 2 3-1.4 5.2-2 8-2V7a1.6 1.6 0 0 0-1.6-1.6c-2.8 0-4.8.6-6.4 1.8Z" {...stroke(color, strokeWidth)} />
+    <Path d="M12 7.2v12" {...stroke(color, strokeWidth)} />
+  </Base>
+);
+
+export const ShareIcon = ({ size = 20, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path d="M12 15.5V4m0 0L8.5 7.5M12 4l3.5 3.5" {...stroke(color, strokeWidth)} />
+    <Path d="M5.5 12.5v5A1.5 1.5 0 0 0 7 19h10a1.5 1.5 0 0 0 1.5-1.5v-5" {...stroke(color, strokeWidth)} />
+  </Base>
+);
+
+/** Slash: the character that opens the prompt list. */
+export const SlashIcon = ({ size = 18, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path d="M15.5 4.5l-7 15" {...stroke(color, strokeWidth)} />
+  </Base>
+);
+
+export const InfoIcon = ({ size = 16, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Circle cx={12} cy={12} r={8.5} {...stroke(color, strokeWidth ?? 1.6)} />
+    <Path d="M12 11v5.5M12 7.8v.4" {...stroke(color, strokeWidth ?? 1.6)} />
+  </Base>
+);
+
+export const ScalesIcon = ({ size = 18, color, strokeWidth }: IconProps) => (
+  <Base size={size}>
+    <Path d="M12 4v16M6 8h12M4 8l-2 5a2.6 2.6 0 0 0 4 0L4 8ZM20 8l-2 5a2.6 2.6 0 0 0 4 0l-2-5Z" {...stroke(color, strokeWidth)} />
+  </Base>
+);
+
+export const MoreIcon = ({ size = 16, color }: IconProps) => (
+  <Base size={size}>
+    <Circle cx={5.5} cy={12} r={1.6} fill={color} />
+    <Circle cx={12} cy={12} r={1.6} fill={color} />
+    <Circle cx={18.5} cy={12} r={1.6} fill={color} />
+  </Base>
+);

@@ -1,8 +1,13 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, Pressable, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
 import { modelLabel } from '@/config/models';
+import { partnerModel } from '@/features/chat/compare';
+import { BlanksBar } from '@/features/prompts/components/BlanksBar';
+import { SlashMenu } from '@/features/prompts/components/SlashMenu';
+import { matchPrompts } from '@/features/prompts/slash';
+import { usePromptStore, type SavedPrompt } from '@/store/promptStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { IconButton } from '@/ui/IconButton';
 import { Text } from '@/ui/Text';
@@ -21,6 +26,10 @@ type Props = {
   onSend: (text: string, attachments: Attachment[]) => void;
   onStop: () => void;
   isStreaming: boolean;
+  /** Opens the saved-prompt manager from the slash menu. */
+  onManagePrompts: () => void;
+  /** Which thread this composer belongs to, so a draft left for it is picked up. */
+  threadId: string;
   /** Animated bottom padding from useKeyboardInsets — keeps it clear of the keyboard. */
   paddingStyle: StyleProp<AnimatedStyle<ViewStyle>>;
 };
@@ -32,21 +41,57 @@ type Props = {
  * name would have to be abbreviated to fit. Here nothing is abbreviated and the
  * input keeps the full width. The cost is a permanently taller bar.
  */
-export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
+export function Composer({
+  onSend,
+  onStop,
+  isStreaming,
+  onManagePrompts,
+  threadId,
+  paddingStyle,
+}: Props) {
   const { colors, radius, space, layout, type } = useTheme();
-  const { inputRef, text, setText, height, reset, onContentSizeChange } = useComposer();
+  const {
+    inputRef,
+    text,
+    setText,
+    height,
+    reset,
+    onContentSizeChange,
+    selection,
+    onSelectionChange,
+    applyPrompt,
+    fillNextBlank,
+    slash,
+    blanks,
+    upcomingBlank,
+  } = useComposer(threadId);
   const { attachments, error, pickImages, takePhoto, pickFiles, remove, clear } = useAttachments();
 
   const model = useSettingsStore((s) => s.model);
   const setModel = useSettingsStore((s) => s.setModel);
+  const comparing = useSettingsStore((s) => s.compareModels);
+  const toggleCompare = useSettingsStore((s) => s.toggleCompareModels);
+
+  const partner = useMemo(() => partnerModel(model), [model]);
 
   const [menu, setMenu] = useState<'attach' | 'model' | null>(null);
+  /**
+   * The slash menu is not in `menu`: its visibility follows the text, so it
+   * reopens when someone deletes back to a bare "/". This flag is the one
+   * thing that cannot be derived — that the menu was dismissed on purpose —
+   * and it is cleared by the next keystroke.
+   */
+  const [slashDismissed, setSlashDismissed] = useState(false);
+
+  const prompts = usePromptStore((s) => s.prompts);
+  const matches = useMemo(() => matchPrompts(prompts, slash.query), [prompts, slash.query]);
 
   // Destructured rather than kept as objects: `anchor` is state, but reading it
   // off an object that also carries a ref reads to the linter as touching a ref
   // during render.
   const { ref: attachRef, anchor: attachAnchor, measure: measureAttach } = useAnchor();
   const { ref: modelRef, anchor: modelAnchor, measure: measureModel } = useAnchor();
+  const { ref: barRef, anchor: barAnchor, measure: measureBar } = useAnchor();
 
   const openAttach = useCallback(() => {
     setMenu('attach');
@@ -59,6 +104,23 @@ export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
   }, [measureModel]);
 
   const closeMenu = useCallback(() => setMenu(null), []);
+
+  const changeText = useCallback(
+    (next: string) => {
+      setText(next);
+      setSlashDismissed(false);
+    },
+    [setText]
+  );
+
+  const slashVisible = slash.active && !isStreaming && menu === null && !slashDismissed;
+
+  const pickPrompt = useCallback(
+    (prompt: SavedPrompt) => {
+      applyPrompt(prompt.body);
+    },
+    [applyPrompt]
+  );
 
   // A photo on its own is a message; text is not required.
   const canSend = text.trim().length > 0 || attachments.length > 0;
@@ -87,7 +149,20 @@ export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
 
       <AttachmentPreviewRow attachments={attachments} onRemove={remove} />
 
+      {blanks.length > 0 && upcomingBlank ? (
+        <BlanksBar
+          count={blanks.length}
+          nextLabel={upcomingBlank.label}
+          onFillNext={fillNextBlank}
+        />
+      ) : null}
+
       <View
+        ref={barRef}
+        collapsable={false}
+        // Measured on layout rather than when the menu opens: the bar is always
+        // mounted, and its height changes as the input grows.
+        onLayout={measureBar}
         style={{
           // White against the paper-grey ground, so the border alone separates
           // the bar from the thread scrolling under it — no shadow needed.
@@ -103,11 +178,16 @@ export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
         <TextInput
           ref={inputRef}
           value={text}
-          onChangeText={setText}
-          placeholder="Ask anything"
+          onChangeText={changeText}
+          selection={selection}
+          onSelectionChange={(event) =>
+            onSelectionChange(event.nativeEvent.selection.start)
+          }
+          placeholder="Ask anything, or / for a saved prompt"
           placeholderTextColor={colors.textMuted}
           multiline
           accessibilityLabel="Message input"
+          accessibilityHint="Type a slash to pick a saved prompt"
           onContentSizeChange={(event) =>
             onContentSizeChange(event.nativeEvent.contentSize.height)
           }
@@ -145,7 +225,11 @@ export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Change model"
-              accessibilityValue={{ text: modelLabel(model) }}
+              accessibilityValue={{
+                text: comparing && partner
+                  ? `Comparing ${modelLabel(model)} and ${modelLabel(partner)}`
+                  : modelLabel(model),
+              }}
               onPress={openModel}
               style={({ pressed }) => ({
                 flexDirection: 'row',
@@ -156,12 +240,18 @@ export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
                 borderRadius: radius.md,
                 borderWidth: 1,
                 borderColor: colors.border,
-                backgroundColor:
-                  pressed || menu === 'model' ? colors.surfaceAlt : 'transparent',
+                backgroundColor: comparing
+                  ? colors.accentSoft
+                  : pressed || menu === 'model'
+                    ? colors.surfaceAlt
+                    : 'transparent',
               })}
             >
               <Text variant="label" style={{ fontSize: 13 }}>
-                {modelLabel(model)}
+                {/* In compare mode the button names the mode, not one model:
+                    the question is going to both, so naming one would be a
+                    half-truth sitting next to the Send button. */}
+                {comparing ? 'Compare 2' : modelLabel(model)}
               </Text>
               <ChevronDownIcon size={15} color={colors.textMuted} />
             </Pressable>
@@ -203,11 +293,27 @@ export function Composer({ onSend, onStop, isStreaming, paddingStyle }: Props) {
         onPickFiles={pickFiles}
       />
 
+      <SlashMenu
+        visible={slashVisible}
+        anchor={barAnchor}
+        prompts={matches}
+        query={slash.query}
+        onPick={pickPrompt}
+        onManage={() => {
+          setSlashDismissed(true);
+          onManagePrompts();
+        }}
+        onClose={() => setSlashDismissed(true)}
+      />
+
       <ModelMenu
         visible={menu === 'model'}
         anchor={modelAnchor}
         selected={model}
         onSelect={setModel}
+        partnerLabel={partner ? modelLabel(partner) : null}
+        comparing={comparing}
+        onToggleCompare={toggleCompare}
         onClose={closeMenu}
       />
     </Animated.View>

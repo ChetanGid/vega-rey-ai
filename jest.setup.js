@@ -13,3 +13,17 @@ jest.mock('expo-font', () => ({
   isLoaded: () => true,
   loadAsync: async () => {},
 }));
+
+/**
+ * No real database under node. jest-expo resolves expo-sqlite to a stub whose
+ * NativeDatabase is not constructible, so every repository call would reject
+ * and log a stack — drowning real failures in noise. Making the require throw
+ * puts the app on the path it already has for a device without the native
+ * module: `persistenceAvailable` is false and every repository returns early.
+ *
+ * __tests__/sqliteUnavailable.test.ts declares the same mock itself, so it
+ * still tests the real behaviour rather than depending on this.
+ */
+jest.mock('expo-sqlite', () => {
+  throw new Error("Cannot find native module 'ExpoSQLite'");
+});

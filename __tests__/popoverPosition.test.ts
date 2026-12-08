@@ -53,6 +53,45 @@ describe('popoverPosition', () => {
     );
   });
 
+  it('stays above its anchor when it fits, even with a height given', () => {
+    const { placement, top, bottom } = popoverPosition({
+      anchor: anchor(20),
+      ...SCREEN,
+      estimatedHeight: 200,
+    });
+
+    expect(placement).toBe('above');
+    expect(top).toBeNull();
+    expect(bottom).not.toBeNull();
+  });
+
+  it('flips below an anchor too near the top to fit above it', () => {
+    // A long-pressed message at the very top of a thread. Without the flip the
+    // card would be positioned off the top of the screen and simply not show.
+    const message = { x: 16, y: 90, width: 320, height: 120 };
+    const { placement, top, bottom, tailLeft } = popoverPosition({
+      anchor: message,
+      ...SCREEN,
+      estimatedHeight: 180,
+      topLimit: 48,
+    });
+
+    expect(placement).toBe('below');
+    expect(bottom).toBeNull();
+    expect(top).toBe(90 + 120 + POPOVER.gap - POPOVER.tail / 2);
+    // Still pointing at the message it belongs to.
+    expect(tailLeft).not.toBeNull();
+  });
+
+  it('respects the top limit it is given, not the screen edge', () => {
+    const message = { x: 16, y: 220, width: 320, height: 40 };
+    const roomy = popoverPosition({ anchor: message, ...SCREEN, estimatedHeight: 180, topLimit: 0 });
+    const tight = popoverPosition({ anchor: message, ...SCREEN, estimatedHeight: 180, topLimit: 60 });
+
+    expect(roomy.placement).toBe('above');
+    expect(tight.placement).toBe('below');
+  });
+
   it('falls back to the corner with no tail when the button was never measured', () => {
     const { left, bottom, tailLeft } = popoverPosition({ anchor: null, ...SCREEN });
 

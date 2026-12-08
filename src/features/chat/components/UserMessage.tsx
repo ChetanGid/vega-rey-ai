@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useRef, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { copyText } from '@/lib/clipboard';
 import { describeAttachments } from '@/lib/describeAttachments';
 import { Text } from '@/ui/Text';
 import { useTheme } from '@/theme/useTheme';
@@ -13,8 +12,14 @@ import { MessageAttachments } from './MessageAttachments';
  * text under a rule. Giving only one side a container is what keeps the thread
  * from reading like a messenger.
  */
-export function UserMessage({ message }: { message: Message }) {
+type Props = {
+  message: Message;
+  onShowMenu?: (node: ComponentRef<typeof View> | null) => void;
+};
+
+export function UserMessage({ message, onShowMenu }: Props) {
   const { colors, radius, space } = useTheme();
+  const bubbleRef = useRef<ComponentRef<typeof View>>(null);
 
   // A turn can be attachments only, in which case there is no text to read out.
   const label = message.text
@@ -24,9 +29,11 @@ export function UserMessage({ message }: { message: Message }) {
   return (
     <View style={{ alignItems: 'flex-end', paddingHorizontal: space.lg, marginBottom: space.xl }}>
       <Pressable
-        onLongPress={() => void copyText(message.text)}
+        ref={bubbleRef}
+        onLongPress={onShowMenu ? () => onShowMenu(bubbleRef.current) : undefined}
         accessibilityRole="text"
         accessibilityLabel={label}
+        accessibilityHint={onShowMenu ? 'Long press for more actions' : undefined}
         style={({ pressed }) => ({
           maxWidth: '84%',
           backgroundColor: colors.userBubble,

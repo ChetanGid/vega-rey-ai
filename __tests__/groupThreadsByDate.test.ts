@@ -1,17 +1,12 @@
 import { groupThreadsByDate, toRows } from '@/features/threads/utils/groupThreadsByDate';
 import type { Thread } from '@/features/chat/types';
+import { makeThread } from '@/test/factories';
 
 const DAY = 86_400_000;
 const NOW = new Date('2026-06-15T12:00:00Z').getTime();
 
-const thread = (id: string, updatedAt: number, pinned = false): Thread => ({
-  id,
-  title: id,
-  preview: '',
-  createdAt: updatedAt,
-  updatedAt,
-  pinned,
-});
+const thread = (id: string, updatedAt: number, pinned = false): Thread =>
+  makeThread({ id, title: id, createdAt: updatedAt, updatedAt, pinned });
 
 describe('groupThreadsByDate', () => {
   it('puts pinned threads in their own section first', () => {

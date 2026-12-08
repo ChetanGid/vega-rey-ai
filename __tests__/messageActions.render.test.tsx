@@ -10,22 +10,18 @@ import React from 'react';
 
 import { AssistantMessage } from '@/features/chat/components/AssistantMessage';
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import type { Message } from '@/features/chat/types';
+import { makeMessage } from '@/test/factories';
 
 // `mock` prefix required: jest hoists the factory above every other statement,
 // so only names it can prove are uninitialised-safe may be referenced.
 const mockCopyText = jest.fn();
 jest.mock('@/lib/clipboard', () => ({ copyText: (text: string) => mockCopyText(text) }));
 
-const reply: Message = {
+const reply = makeMessage({
   id: 'm1',
-  threadId: 't1',
   role: 'assistant',
   text: 'Three things, in this order.',
-  attachments: [],
-  createdAt: 0,
-  status: 'complete',
-};
+});
 
 const renderReply = (onRetry?: () => void) =>
   render(

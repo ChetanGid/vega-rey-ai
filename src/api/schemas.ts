@@ -32,4 +32,7 @@ export const threadSummarySchema = z.object({
   createdAt: z.number(),
   updatedAt: z.number(),
   pinned: z.boolean().default(false),
+  // A server that has never heard of projects or branches still parses.
+  projectId: z.string().nullable().default(null),
+  branchedFromId: z.string().nullable().default(null),
 });

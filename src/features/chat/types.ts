@@ -31,6 +31,34 @@ export type Attachment = {
   stored: boolean;
 };
 
+/**
+ * What actually went to the model for one reply, recorded at send time.
+ *
+ * Reconstructing this later is impossible: the thread grows, the selected
+ * model changes, instructions get edited. Anything shown to the user about a
+ * past request has to have been written down when the request was made.
+ */
+export type SentContext = {
+  /** Earlier messages included with the prompt. */
+  messageCount: number;
+  /** Earlier messages left out because they did not fit. */
+  omittedCount: number;
+  /**
+   * The project instructions, verbatim as they went out, or null for none.
+   *
+   * Stored in full rather than counted, because the point of showing this is
+   * that it can be read. Pointing at the project instead would show whatever
+   * the instructions say now, which is not what was sent.
+   */
+  instructions: string | null;
+  /** The project they came from, as it was named then. */
+  projectName: string | null;
+  /** Attachment names sent. The bytes never leave the device. */
+  attachmentNames: string[];
+  /** Request to final token, in ms. Null if it never finished. */
+  elapsedMs: number | null;
+};
+
 export type Message = {
   id: string;
   threadId: string;
@@ -39,6 +67,11 @@ export type Message = {
   attachments: Attachment[];
   createdAt: number;
   status: MessageStatus;
+  /** Which model produced an assistant turn. Null on user turns and on
+   *  anything written before models were recorded per message. */
+  model: string | null;
+  /** Assistant turns only: what was sent to produce this. */
+  context: SentContext | null;
 };
 
 export type Thread = {
@@ -49,6 +82,19 @@ export type Thread = {
   createdAt: number;
   updatedAt: number;
   pinned: boolean;
+  /** The project this chat belongs to, whose instructions it inherits. */
+  projectId: string | null;
+  /** The thread this one was branched from, so the drawer can nest it. */
+  branchedFromId: string | null;
+};
+
+/** A named set of chats that share one block of instructions. */
+export type Project = {
+  id: string;
+  name: string;
+  instructions: string;
+  createdAt: number;
+  updatedAt: number;
 };
 
 export type StreamEvent =

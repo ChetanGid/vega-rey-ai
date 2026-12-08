@@ -1,13 +1,21 @@
-import React from 'react';
+import React, { useRef, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { copyText } from '@/lib/clipboard';
-import { CopyIcon, RetryIcon } from '@/ui/icons';
+import { CopyIcon, MoreIcon, RetryIcon } from '@/ui/icons';
 import { useTheme } from '@/theme/useTheme';
 
 type Props = {
   text: string;
   onRetry?: () => void;
+  /**
+   * Opens the message menu, measuring `node` so it can point at this reply.
+   *
+   * The menu hangs off this button rather than off a long press on the text,
+   * because the reply's text is selectable — a long press there belongs to the
+   * selection, which is its own feature.
+   */
+  onShowMenu?: (node: ComponentRef<typeof View> | null) => void;
 };
 
 /**
@@ -17,17 +25,26 @@ type Props = {
  * enough to read at a glance, and two small marks sit under a column of serif
  * text without competing with it.
  */
-export function MessageActions({ text, onRetry }: Props) {
+export function MessageActions({ text, onRetry, onShowMenu }: Props) {
   const { colors, space } = useTheme();
+  const moreRef = useRef<ComponentRef<typeof View>>(null);
 
   return (
-    <View style={{ flexDirection: 'row', gap: space.lg, marginTop: space.sm }}>
+    <View
+      ref={moreRef}
+      style={{ flexDirection: 'row', gap: space.lg, marginTop: space.sm }}
+    >
       <Action label="Copy" onPress={() => void copyText(text)}>
         <CopyIcon size={16} color={colors.textMuted} />
       </Action>
       {onRetry ? (
         <Action label="Try again" onPress={onRetry}>
           <RetryIcon size={16} color={colors.textMuted} />
+        </Action>
+      ) : null}
+      {onShowMenu ? (
+        <Action label="More actions" onPress={() => onShowMenu(moreRef.current)}>
+          <MoreIcon size={16} color={colors.textMuted} />
         </Action>
       ) : null}
     </View>

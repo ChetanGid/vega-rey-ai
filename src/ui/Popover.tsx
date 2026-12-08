@@ -14,6 +14,12 @@ type Props = {
   /** What a screen reader calls the backdrop that dismisses this. */
   closeLabel: string;
   width?: number;
+  /**
+   * Roughly how tall the card is. Pass it when the anchor can be anywhere on
+   * screen, so the card can flip below an anchor near the top instead of
+   * running off it.
+   */
+  estimatedHeight?: number;
   children: React.ReactNode;
 };
 
@@ -28,6 +34,7 @@ export function Popover({
   onClose,
   closeLabel,
   width = POPOVER.width,
+  estimatedHeight,
   children,
 }: Props) {
   const { colors, radius, motion, scheme } = useTheme();
@@ -42,19 +49,29 @@ export function Popover({
 
   // Grows out of the button rather than fading in place, so the card reads as
   // belonging to the control that opened it.
-  const cardStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ scale: 0.92 + progress.value * 0.08 }, { translateY: (1 - progress.value) * 8 }],
-  }));
-
-  const { left, bottom, tailLeft } = popoverPosition({
+  const { left, bottom, top, placement, tailLeft } = popoverPosition({
     anchor,
     screenWidth,
     screenHeight,
     width,
     // Without a measurement: just above where the composer sits.
     fallbackBottom: insets.bottom + 96,
+    estimatedHeight,
+    topLimit: insets.top + POPOVER.edge,
   });
+
+  const below = placement === 'below';
+
+  // Grows out of the anchor rather than fading in place, so the card reads as
+  // belonging to the control that opened it — which means growing downwards
+  // when it sits below.
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      { scale: 0.92 + progress.value * 0.08 },
+      { translateY: (1 - progress.value) * (below ? -8 : 8) },
+    ],
+  }));
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -69,20 +86,26 @@ export function Popover({
         <Animated.View
           accessibilityViewIsModal
           style={[
-            { position: 'absolute', left, bottom, width, paddingBottom: POPOVER.tail / 2 },
+            {
+              position: 'absolute',
+              left,
+              width,
+              ...(below ? { top: top ?? 0, paddingTop: POPOVER.tail / 2 } : {}),
+              ...(below ? {} : { bottom: bottom ?? 0, paddingBottom: POPOVER.tail / 2 }),
+            },
             cardStyle,
           ]}
         >
           {/*
-            Drawn before the card so the card paints over its top half, leaving
-            just the point below. Kept inside the parent's bounds, because
-            Android clips children that sit outside them.
+            Drawn before the card so the card paints over the half of it that
+            overlaps, leaving just the point showing. Kept inside the parent's
+            bounds, because Android clips children that sit outside them.
           */}
           {tailLeft === null ? null : (
             <View
               style={{
                 position: 'absolute',
-                bottom: 0,
+                ...(below ? { top: 0 } : { bottom: 0 }),
                 left: tailLeft,
                 width: POPOVER.tail,
                 height: POPOVER.tail,

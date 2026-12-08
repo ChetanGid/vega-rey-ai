@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { MODELS } from '@/config/models';
 import { Popover } from '@/ui/Popover';
 import { Text } from '@/ui/Text';
-import { CheckIcon } from '@/ui/icons';
+import { CheckIcon, ScalesIcon } from '@/ui/icons';
 import { useTheme } from '@/theme/useTheme';
 import type { AnchorRect } from '@/ui/popoverPosition';
 
@@ -13,6 +13,10 @@ type Props = {
   anchor: AnchorRect | null;
   selected: string;
   onSelect: (id: string) => void;
+  /** Null when there is no second model to compare against. */
+  partnerLabel: string | null;
+  comparing: boolean;
+  onToggleCompare: () => void;
   onClose: () => void;
 };
 
@@ -20,7 +24,16 @@ type Props = {
 const WIDTH = 252;
 
 /** What the model button opens. Changing model does not touch the thread. */
-export function ModelMenu({ visible, anchor, selected, onSelect, onClose }: Props) {
+export function ModelMenu({
+  visible,
+  anchor,
+  selected,
+  onSelect,
+  partnerLabel,
+  comparing,
+  onToggleCompare,
+  onClose,
+}: Props) {
   const { colors, space } = useTheme();
 
   return (
@@ -68,6 +81,44 @@ export function ModelMenu({ visible, anchor, selected, onSelect, onClose }: Prop
           </Pressable>
         );
       })}
+
+      {partnerLabel ? (
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: comparing }}
+          accessibilityLabel="Ask two models at once"
+          accessibilityHint={`Sends each question to this model and ${partnerLabel}`}
+          onPress={() => {
+            onToggleCompare();
+            onClose();
+          }}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.sm,
+            paddingHorizontal: space.md,
+            paddingVertical: space.md,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: comparing
+              ? colors.accentSoft
+              : pressed
+                ? colors.surfaceAlt
+                : 'transparent',
+          })}
+        >
+          <ScalesIcon size={16} color={comparing ? colors.accent : colors.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Text variant="label" tone={comparing ? 'accent' : 'default'}>
+              Ask two models at once
+            </Text>
+            <Text variant="caption" tone="muted">
+              {comparing ? `On · with ${partnerLabel}` : `Compare with ${partnerLabel}`}
+            </Text>
+          </View>
+          {comparing ? <CheckIcon size={16} color={colors.accent} /> : null}
+        </Pressable>
+      ) : null}
     </Popover>
   );
 }
